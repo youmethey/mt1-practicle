@@ -1,0 +1,328 @@
+import http from "http";
+import fs from "fs";
+
+let foods = [
+    {
+        id: 1,
+        foodName: "Pizza",
+        category: "Fast Food",
+        price: 250,
+        availability: true
+    },
+    {
+        id: 2,
+        foodName: "Burger",
+        category: "Snacks",
+        price: 100,
+        availability: true
+    },
+    {
+        id: 3,
+        foodName: "Dosa",
+        category: "South Indian",
+        price: 80,
+        availability: false
+    }
+];
+
+const server = http.createServer((req, res) => {
+
+    // Home route
+    if (req.url === "/" && req.method === "GET") {
+        res.writeHead(200, {
+            "Content-Type": "text/html"
+        });
+
+        res.end("<h1>Welcome to Food Ordering Website</h1>");
+    }
+
+    // GET all available foods
+    else if (req.url === "/foods" && req.method === "GET") {
+
+        const availableFoods = foods.filter(
+            food => food.availability === true
+        );
+
+        res.writeHead(200, {
+            "Content-Type": "application/json"
+        });
+
+        res.end(JSON.stringify(availableFoods));
+    }
+
+    // POST add food
+    else if (req.url === "/add-food" && req.method === "POST") {
+
+        let body = "";
+
+        req.on("data", chunk => {
+            body += chunk;
+        });
+
+        req.on("end", () => {
+
+            try {
+                const newFood = JSON.parse(body);
+
+                if (
+                    newFood.id === undefined ||
+                    !newFood.foodName ||
+                    !newFood.category ||
+                    typeof newFood.price !== "number" ||
+                    typeof newFood.availability !== "boolean"
+                ) {
+                    res.writeHead(400, {
+                        "Content-Type": "application/json"
+                    });
+
+                    return res.end(JSON.stringify({
+                        message: "Missing or invalid fields"
+                    }));
+                }
+
+                foods.push(newFood);
+
+                res.writeHead(201, {
+                    "Content-Type": "application/json"
+                });
+
+                res.end(JSON.stringify({
+                    message: "Food added successfully",
+                    food: newFood
+                }));
+
+            } catch (error) {
+
+                res.writeHead(400, {
+                    "Content-Type": "application/json"
+                });
+
+                res.end(JSON.stringify({
+                    message: "Invalid JSON"
+                }));
+            }
+        });
+    }
+
+    // About route
+    else if (req.url === "/about" && req.method === "GET") {
+
+        res.writeHead(200, {
+            "Content-Type": "text/html"
+        });
+
+        res.end("<h1>About Our Restaurant</h1><p>We serve delicious food.</p>");
+    }
+
+    // Menu route using FS module
+    else if (req.url === "/menu" && req.method === "GET") {
+
+        fs.readFile("./public/menu.html", "utf8", (err, data) => {
+
+            if (err) {
+                res.writeHead(500, {
+                    "Content-Type": "text/plain"
+                });
+
+                return res.end("Unable to read menu file");
+            }
+
+            res.writeHead(200, {
+                "Content-Type": "text/html"
+            });
+
+            res.end(data);
+        });
+    }
+
+    // Invalid route
+    else {
+        res.writeHead(404, {
+            "Content-Type": "application/json"
+        });
+
+        res.end(JSON.stringify({
+            message: "Route not found"
+        }));
+    }
+});
+
+server.listen(3000, () => {
+    console.log("HTTP Server running at http://localhost:3000");
+});
+
+
+import express from "express";
+
+const app = express();
+const PORT = 4000;
+
+// Middleware
+app.use(express.json());
+
+// Initial food data
+let foods = [
+    {
+        id: 1,
+        foodName: "Pizza",
+        category: "Fast Food",
+        price: 250,
+        availability: true
+    },
+    {
+        id: 2,
+        foodName: "Burger",
+        category: "Snacks",
+        price: 100,
+        availability: true
+    },
+    {
+        id: 3,
+        foodName: "Dosa",
+        category: "South Indian",
+        price: 80,
+        availability: false
+    }
+];
+
+// Validation function
+function validateFood(food) {
+    return (
+        food.foodName &&
+        food.category &&
+        typeof food.price === "number" &&
+        food.price > 0 &&
+        typeof food.availability === "boolean"
+    );
+}
+
+// 1. GET - Display all foods
+app.get("/foods", (req, res) => {
+
+    res.status(200).json({
+        message: "All food items",
+        foods: foods
+    });
+});
+
+// 2. GET - Display food by ID
+app.get("/foods/:id", (req, res) => {
+
+    const id = Number(req.params.id);
+
+    const food = foods.find(f => f.id === id);
+
+    if (!food) {
+        return res.status(404).json({
+            message: "Food not found"
+        });
+    }
+
+    res.status(200).json(food);
+});
+
+// 3. POST - Add new food
+app.post("/foods", (req, res) => {
+
+    const newFood = req.body;
+
+    if (
+        newFood.id === undefined ||
+        !validateFood(newFood) ||
+        foods.some(f => f.id === Number(newFood.id))
+    ) {
+        return res.status(400).json({
+            message: "Invalid or duplicate food details"
+        });
+    }
+
+    foods.push({
+        ...newFood,
+        id: Number(newFood.id)
+    });
+
+    res.status(201).json({
+        message: "Food item added successfully",
+        food: newFood
+    });
+});
+
+// 4. PUT - Update food
+app.put("/foods/:id", (req, res) => {
+
+    const id = Number(req.params.id);
+
+    const index = foods.findIndex(f => f.id === id);
+
+    if (index === -1) {
+        return res.status(404).json({
+            message: "Food not found"
+        });
+    }
+
+    const updatedFood = req.body;
+
+    if (!validateFood(updatedFood)) {
+        return res.status(400).json({
+            message: "Invalid food details"
+        });
+    }
+
+    foods[index] = {
+        id: id,
+        ...updatedFood
+    };
+
+    res.status(200).json({
+        message: "Food updated successfully",
+        food: foods[index]
+    });
+});
+
+// 5. DELETE - Delete food
+app.delete("/foods/:id", (req, res) => {
+
+    const id = Number(req.params.id);
+
+    const index = foods.findIndex(f => f.id === id);
+
+    if (index === -1) {
+        return res.status(404).json({
+            message: "Food not found"
+        });
+    }
+
+    const deletedFood = foods.splice(index, 1);
+
+    res.status(200).json({
+        message: "Food deleted successfully",
+        food: deletedFood[0]
+    });
+});
+
+// Invalid JSON and other errors
+app.use((err, req, res, next) => {
+
+    if (err instanceof SyntaxError && err.status === 400) {
+        return res.status(400).json({
+            message: "Invalid JSON format"
+        });
+    }
+
+    res.status(500).json({
+        message: "Internal Server Error"
+    });
+});
+
+// Invalid route
+app.use((req, res) => {
+
+    res.status(404).json({
+        message: "API route not found"
+    });
+});
+
+// Start server
+app.listen(PORT, () => {
+    console.log(`Express Server running at http://localhost:${PORT}`);
+});
